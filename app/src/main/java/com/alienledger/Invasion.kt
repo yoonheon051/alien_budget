@@ -20,6 +20,8 @@ class AlienApp : Application() {
         super.onCreate()
         RecordStore.init(this)
         Invasion.createChannel(this)
+        // 설정 파일을 만들어 둔다. 백업할 파일이 하나도 없으면 백업을 건너뛰어서, 결제 기록이 든 예전 클라우드 백업이 안 지워진다
+        Prefs.setEnabled(this, Prefs.enabled(this))
     }
 }
 
@@ -40,6 +42,10 @@ object Permissions {
 
     fun postNotifications(c: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** "대략적인 위치"(약 2km 오차)로는 어느 가게인지 알 수 없어서 정확한 위치만 인정한다. */
+    fun location(c: Context) =
+        ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }
 
 object Invasion {

@@ -64,11 +64,13 @@ private fun HomeScreen() {
     var hasListener by remember { mutableStateOf(Permissions.notificationAccess(ctx)) }
     var hasOverlay by remember { mutableStateOf(Permissions.overlay(ctx)) }
     var hasNotif by remember { mutableStateOf(Permissions.postNotifications(ctx)) }
+    var hasLocation by remember { mutableStateOf(Permissions.location(ctx)) }
     var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasListener = Permissions.notificationAccess(ctx)
         hasOverlay = Permissions.overlay(ctx)
         hasNotif = Permissions.postNotifications(ctx)
+        hasLocation = Permissions.location(ctx)
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasNotif = it
@@ -123,7 +125,7 @@ private fun HomeScreen() {
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Period.entries.forEach { p ->
+                (Period.entries - Period.ALL).forEach { p ->
                     FilterChip(
                         selected = period == p,
                         onClick = { period = p },
@@ -148,6 +150,10 @@ private fun HomeScreen() {
                     if (earned > 0) Text("수입 ${won(earned)}", color = Ink, fontSize = 14.sp)
                 }
             }
+        }
+
+        item {
+            MapEntry(inPeriod, hasLocation) { ctx.startActivity(InvasionMapActivity.intent(ctx, period)) }
         }
 
         if (!hasListener || !hasOverlay || !hasNotif) {
@@ -249,10 +255,11 @@ private fun HomeScreen() {
     }
 }
 
-private enum class Period(val label: String) {
-    MONTH("이번 달"), WEEK("최근 1주일"), TODAY("오늘");
+enum class Period(val label: String) {
+    MONTH("이번 달"), WEEK("최근 1주일"), TODAY("오늘"), ALL("전체");
 
     fun start(): Long {
+        if (this == ALL) return 0L
         val c = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -260,7 +267,7 @@ private enum class Period(val label: String) {
         when (this) {
             MONTH -> c.set(Calendar.DAY_OF_MONTH, 1)
             WEEK -> c.add(Calendar.DAY_OF_MONTH, -6) // 오늘 포함 7일
-            TODAY -> {}
+            TODAY, ALL -> {}
         }
         return c.timeInMillis
     }
@@ -269,6 +276,39 @@ private enum class Period(val label: String) {
         MONTH -> "${Calendar.getInstance().get(Calendar.MONTH) + 1}월 지출"
         WEEK -> "최근 1주일 지출"
         TODAY -> "오늘 지출"
+        ALL -> "전체 지출"
+    }
+}
+
+/** 외계인 침공지도로 가는 입구. 가장 많이 쓴 곳을 미리 보여준다. */
+@Composable
+private fun MapEntry(records: List<Record>, hasLocation: Boolean, onClick: () -> Unit) {
+    val top = remember(records) { invasionZones(records).firstOrNull() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Ink)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("외계인 침공지도", color = Yellow, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text(
+                when {
+                    top != null -> "가장 많이 털린 곳: ${top.name}"
+                    !hasLocation -> "위치를 허용하면 돈 쓴 곳이 지도에 찍혀요"
+                    else -> "카드로 결제하면 그 자리가 지도에 찍혀요"
+                },
+                color = Color(0xFFD6D6D6),
+                fontSize = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Alien(Modifier.size(48.dp))
     }
 }
 
@@ -291,7 +331,7 @@ private val dateFmt = SimpleDateFormat("M/d HH:mm", Locale.KOREA)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecordRow(r: Record, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun RecordRow(r: Record, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val cat = categoryOf(r.category)
     Row(
         Modifier

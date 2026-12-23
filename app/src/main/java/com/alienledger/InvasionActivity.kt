@@ -68,6 +68,7 @@ class InvasionActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         readIntent(intent)
         if (!skipIntro) vibrate()
+        if (savedInstanceState == null) findPlace()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = tryEscape()
@@ -96,6 +97,10 @@ class InvasionActivity : ComponentActivity() {
                                 Invasion.cancelNotification(this, record.id)
                                 finish()
                             },
+                            onPlaceChange = { place ->
+                                PlaceFinder.stop(record.id)
+                                RecordStore.setPlace(record.id, place)
+                            },
                         )
                     }
                 }
@@ -108,11 +113,17 @@ class InvasionActivity : ComponentActivity() {
         readIntent(intent)
         escapeTries = 0
         if (!skipIntro) vibrate()
+        findPlace()
     }
 
     private fun readIntent(i: Intent) {
         recordId = i.getLongExtra(EXTRA_ID, -1L)
         skipIntro = i.getBooleanExtra(EXTRA_SKIP_INTRO, false)
+    }
+
+    /** 결제로 뜬 화면에서만 위치를 찾는다. 직접 기록하거나 목록에서 다시 열었을 땐 결제한 자리가 아니다. */
+    private fun findPlace() {
+        if (!skipIntro) RecordStore.get(recordId)?.let { PlaceFinder.start(this, it) }
     }
 
     /** 첫 번째는 경고만, 두 번째에 진짜 도망. 기록은 미분류로 남아서 나중에 다시 고를 수 있다. */
@@ -153,6 +164,7 @@ private fun InvasionScreen(
     onDone: () -> Unit,
     onEscape: () -> Unit,
     onDelete: () -> Unit,
+    onPlaceChange: (Place?) -> Unit,
 ) {
     var phase by remember { mutableStateOf(if (skipIntro) Phase.FORM else Phase.INTRO) }
     LaunchedEffect(Unit) {
@@ -178,6 +190,7 @@ private fun InvasionScreen(
                 },
                 onEscape = onEscape,
                 onDelete = onDelete,
+                onPlaceChange = onPlaceChange,
             )
             Phase.SAVED -> SavedScreen(onDone)
         }
@@ -251,6 +264,7 @@ private fun FormScreen(
     onSave: (Record) -> Unit,
     onEscape: () -> Unit,
     onDelete: () -> Unit,
+    onPlaceChange: (Place?) -> Unit,
 ) {
     var type by remember { mutableStateOf(record.type) }
     var amountText by remember { mutableStateOf(if (record.amount > 0) record.amount.toString() else "") }
@@ -381,6 +395,7 @@ private fun FormScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (type == EntryType.EXPENSE) PlaceLine(record, onPlaceChange)
 
             Spacer(Modifier.height(20.dp))
             Text("카테고리를 골라야 살아남는다", fontWeight = FontWeight.Bold, color = Ink)
@@ -451,6 +466,32 @@ private fun FormScreen(
             confirmButton = { TextButton(onClick = onDelete) { Text("삭제", color = Danger) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("취소") } },
         )
+    }
+}
+
+/** 이 결제가 침공지도에 찍혔는지 알려준다. 위치를 찾은 적이 없으면(권한 없음 등) 아무 말도 하지 않는다. */
+@Composable
+private fun PlaceLine(record: Record, onPlaceChange: (Place?) -> Unit) {
+    val searches by PlaceFinder.searches.collectAsState()
+    var removed by remember { mutableStateOf<Place?>(null) }
+    val place = record.place
+    val text = when {
+        place != null -> "📍 침공지도에 찍혔어요"
+        removed != null -> "침공지도에서 뺐어요"
+        searches[record.id] == PlaceSearch.RUNNING -> "📍 결제한 곳을 찾는 중…"
+        searches[record.id] == PlaceSearch.FAILED -> "위치를 못 찾아서 침공지도에는 안 찍혀요"
+        else -> return
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp),
+    ) {
+        Text(text, color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        if (place != null) {
+            TextButton(onClick = { removed = place; onPlaceChange(null) }) { Text("지도에서 빼기", color = Ink, fontSize = 13.sp) }
+        } else if (removed != null) {
+            TextButton(onClick = { onPlaceChange(removed); removed = null }) { Text("되돌리기", color = Ink, fontSize = 13.sp) }
+        }
     }
 }
 
