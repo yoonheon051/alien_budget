@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    안드로이드 11 이하의 백업 규칙. data_extraction_rules.xml과 뜻이 같다.
+    include를 적으면 적은 것만 백업되고, files 폴더는 새 폰으로 직접 옮길 때만 넣는다.
+    requireFlags를 모르는 안드로이드 8에서는 아무것도 백업되지 않는다.
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

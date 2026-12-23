@@ -20,6 +20,8 @@ class AlienApp : Application() {
         super.onCreate()
         RecordStore.init(this)
         Invasion.createChannel(this)
+        // 설정 파일을 만들어 둔다. 백업할 파일이 하나도 없으면 백업을 건너뛰어서, 결제 기록이 든 예전 클라우드 백업이 안 지워진다
+        Prefs.setEnabled(this, Prefs.enabled(this))
     }
 }
 
