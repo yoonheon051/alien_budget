@@ -1,0 +1,130 @@
+{
+  "version": 8,
+  "name": "외계인 침공지도",
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "base": { "type": "vector", "url": "https://tiles.openfreemap.org/planet" },
+    "zones": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+    "swarms": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+  },
+  "layers": [
+    { "id": "land", "type": "background", "paint": { "background-color": "#16191D" } },
+    {
+      "id": "green", "type": "fill", "source": "base", "source-layer": "landcover",
+      "filter": ["in", ["get", "class"], ["literal", ["wood", "grass"]]],
+      "paint": { "fill-color": "#1A281E" }
+    },
+    {
+      "id": "water", "type": "fill", "source": "base", "source-layer": "water",
+      "filter": ["!=", ["get", "brunnel"], "tunnel"],
+      "paint": { "fill-color": "#0E2A38" }
+    },
+    {
+      "id": "stream", "type": "line", "source": "base", "source-layer": "waterway", "minzoom": 12,
+      "filter": ["!=", ["get", "brunnel"], "tunnel"],
+      "paint": { "line-color": "#0E2A38", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 6] }
+    },
+    {
+      "id": "building", "type": "fill", "source": "base", "source-layer": "building", "minzoom": 14,
+      "paint": {
+        "fill-color": "#20252A", "fill-outline-color": "#2A3036",
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 1]
+      }
+    },
+    {
+      "id": "border", "type": "line", "source": "base", "source-layer": "boundary",
+      "filter": ["all", ["<=", ["get", "admin_level"], 6], ["!=", ["get", "maritime"], 1]],
+      "paint": { "line-color": "#3A424B", "line-width": 1, "line-dasharray": [3, 2] }
+    },
+    {
+      "id": "road-small", "type": "line", "source": "base", "source-layer": "transportation", "minzoom": 13,
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#2B3138", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 13, 0.6, 16, 3.5, 19, 16] }
+    },
+    {
+      "id": "road-mid", "type": "line", "source": "base", "source-layer": "transportation", "minzoom": 10,
+      "filter": ["in", ["get", "class"], ["literal", ["secondary", "tertiary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#343C44", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, 0.5, 14, 2.5, 19, 24] }
+    },
+    {
+      "id": "road-big", "type": "line", "source": "base", "source-layer": "transportation", "minzoom": 6,
+      "filter": ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#46505A", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 7, 0.5, 11, 1.4, 14, 4, 19, 32] }
+    },
+    {
+      "id": "rail", "type": "line", "source": "base", "source-layer": "transportation", "minzoom": 11,
+      "filter": ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "service"], "yard"]],
+      "paint": { "line-color": "#4A535C", "line-width": 1.2, "line-dasharray": [4, 3] }
+    },
+    {
+      "id": "zone-glow", "type": "circle", "source": "zones",
+      "paint": {
+        "circle-radius": ["max", 14, ["*", 56, ["get", "heat"]]],
+        "circle-color": "#E5383B", "circle-opacity": 0.75, "circle-blur": 1
+      }
+    },
+    {
+      "id": "zone-spot", "type": "circle", "source": "zones",
+      "paint": { "circle-radius": 4.5, "circle-color": "#FFD43B", "circle-stroke-color": "#1B1B1B", "circle-stroke-width": 1.5 }
+    },
+    {
+      "id": "road-name", "type": "symbol", "source": "base", "source-layer": "transportation_name", "minzoom": 14,
+      "filter": ["in", ["get", "class"], ["literal", ["trunk", "primary", "secondary", "tertiary"]]],
+      "layout": {
+        "symbol-placement": "line", "text-field": ["coalesce", ["get", "name:ko"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-size": 11, "symbol-spacing": 320
+      },
+      "paint": { "text-color": "#8C97A2", "text-halo-color": "#16191D", "text-halo-width": 1.4 }
+    },
+    {
+      "id": "river-name", "type": "symbol", "source": "base", "source-layer": "waterway", "minzoom": 11,
+      "filter": ["==", ["get", "class"], "river"],
+      "layout": {
+        "symbol-placement": "line", "text-field": ["coalesce", ["get", "name:ko"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-size": 12, "text-letter-spacing": 0.2, "symbol-spacing": 400
+      },
+      "paint": { "text-color": "#4F8299", "text-halo-color": "#0E2A38", "text-halo-width": 1 }
+    },
+    {
+      "id": "station", "type": "symbol", "source": "base", "source-layer": "poi", "minzoom": 12,
+      "filter": ["all", ["==", ["get", "class"], "railway"], ["in", ["get", "subclass"], ["literal", ["subway", "station"]]]],
+      "layout": {
+        "text-field": [
+          "let", "name", ["coalesce", ["get", "name:ko"], ["get", "name"], ""],
+          ["case",
+            ["==", ["var", "name"], ""], "",
+            ["==", ["index-of", "역", ["var", "name"]], ["-", ["length", ["var", "name"]], 1]], ["var", "name"],
+            ["concat", ["var", "name"], "역"]
+          ]
+        ],
+        "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 17, 14], "text-padding": 24
+      },
+      "paint": { "text-color": "#9FD3A0", "text-halo-color": "#16191D", "text-halo-width": 1.4 }
+    },
+    {
+      "id": "town-small", "type": "symbol", "source": "base", "source-layer": "place", "minzoom": 10, "maxzoom": 16,
+      "filter": ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood", "village"]]],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:ko"], ["get", "name"]], "symbol-sort-key": ["get", "rank"],
+        "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 15, 14], "text-padding": 10
+      },
+      "paint": { "text-color": "#B4BDC6", "text-halo-color": "#16191D", "text-halo-width": 1.4 }
+    },
+    {
+      "id": "town-big", "type": "symbol", "source": "base", "source-layer": "place", "maxzoom": 15,
+      "filter": ["in", ["get", "class"], ["literal", ["city", "town", "borough"]]],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:ko"], ["get", "name"]], "symbol-sort-key": ["get", "rank"],
+        "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 12, 13, 17], "text-padding": 10
+      },
+      "paint": { "text-color": "#E4E8EC", "text-halo-color": "#16191D", "text-halo-width": 1.6 }
+    },
+    {
+      "id": "zone-ufo", "type": "symbol", "source": "swarms",
+      "layout": { "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-allow-overlap": true, "symbol-sort-key": ["get", "order"] }
+    }
+  ]
+}

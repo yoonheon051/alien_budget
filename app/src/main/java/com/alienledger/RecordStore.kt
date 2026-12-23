@@ -35,7 +35,13 @@ val INCOME_CATEGORIES = listOf(
 fun categoryOf(key: String?): Category? =
     (EXPENSE_CATEGORIES + INCOME_CATEGORIES).firstOrNull { it.key == key }
 
-/** category == null 이면 아직 분류 안 한(외계인한테서 도망친) 기록 */
+/** 결제가 감지됐을 때 폰이 있던 곳. accuracy는 오차 반경(m). */
+data class Place(val lat: Double, val lon: Double, val accuracy: Float)
+
+/**
+ * category == null 이면 아직 분류 안 한(외계인한테서 도망친) 기록.
+ * place == null 이면 위치를 모르는 기록(권한 없음, 직접 기록, 위치를 못 찾음)이라 침공지도에 안 나온다.
+ */
 data class Record(
     val id: Long,
     val amount: Long,
@@ -44,6 +50,7 @@ data class Record(
     val category: String?,
     val time: Long,
     val source: String,
+    val place: Place? = null,
 ) {
     val pending get() = category == null
 }
@@ -72,9 +79,15 @@ object RecordStore {
         return r
     }
 
+    /** 위치는 화면이 떠 있는 동안 뒤늦게 들어온다. 화면이 들고 있던 옛 값으로 덮어쓰지 않게 [setPlace]로만 바꾼다. */
     @Synchronized
     fun update(record: Record) {
-        save(_records.value.map { if (it.id == record.id) record else it })
+        save(_records.value.map { if (it.id == record.id) record.copy(place = it.place) else it })
+    }
+
+    @Synchronized
+    fun setPlace(id: Long, place: Place?) {
+        save(_records.value.map { if (it.id == id) it.copy(place = place) else it })
     }
 
     @Synchronized
@@ -88,7 +101,7 @@ object RecordStore {
         file?.writeText(encode(sorted))
     }
 
-    private fun encode(list: List<Record>): String = JSONArray().apply {
+    internal fun encode(list: List<Record>): String = JSONArray().apply {
         list.forEach {
             put(JSONObject().apply {
                 put("id", it.id)
@@ -98,11 +111,16 @@ object RecordStore {
                 put("category", it.category ?: JSONObject.NULL)
                 put("time", it.time)
                 put("source", it.source)
+                it.place?.let { p ->
+                    put("lat", p.lat)
+                    put("lon", p.lon)
+                    put("accuracy", p.accuracy.toDouble())
+                }
             })
         }
     }.toString()
 
-    private fun decode(s: String): List<Record> {
+    internal fun decode(s: String): List<Record> {
         val arr = JSONArray(s)
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
@@ -114,6 +132,9 @@ object RecordStore {
                 category = if (o.isNull("category")) null else o.getString("category"),
                 time = o.getLong("time"),
                 source = o.optString("source"),
+                place = if (o.has("lat") && o.has("lon")) {
+                    Place(o.getDouble("lat"), o.getDouble("lon"), o.optDouble("accuracy", 0.0).toFloat())
+                } else null,
             )
         }
     }

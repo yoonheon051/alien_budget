@@ -40,6 +40,10 @@ object Permissions {
 
     fun postNotifications(c: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** "대략적인 위치"(약 2km 오차)로는 어느 가게인지 알 수 없어서 정확한 위치만 인정한다. */
+    fun location(c: Context) =
+        ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }
 
 object Invasion {
